@@ -38,6 +38,19 @@ RAW     = "모델명(원본 표기)"
 CODE_RE = re.compile(r"(?:UN|UCI)-[A-Za-z0-9]+", re.I)
 
 
+# Notion MCP 가 값을 Markdown 으로 내려주는 때가 있다(줄바꿈이 <br />, 기호 앞에 역슬래시).
+# 원본 JSON 은 받은 그대로 두고, 화면에 넣기 직전 여기서 평문으로 되돌린다.
+BR_RE     = re.compile(r"<br\s*/?>", re.I)
+UNESCAPE_RE = re.compile(r"\\([\[\]\*_()~`#+\-.!|{}>\\])")
+
+
+def plain(v):
+    """<br /> → 줄바꿈, \\[ → [ 처럼 마크다운 이스케이프를 해제한다. 그 밖엔 손대지 않는다."""
+    if not isinstance(v, str):
+        return v
+    return UNESCAPE_RE.sub(r"\1", BR_RE.sub("\n", v))
+
+
 def split_name(raw):
     """(표시용 모델코드, 나머지 메모) 로 나눈다. 코드가 없으면 첫 줄을 코드로 본다."""
     raw = str(raw).strip()
@@ -254,6 +267,8 @@ def load():
         for r in rows:
             r.pop("이미지", None)
             r.pop("url", None)
+            for prop in list(r):
+                r[prop] = plain(r[prop])
         names = name_map(rows)
         for r, nm in zip(rows, names):
             r[RAW] = " / ".join(x.strip() for x in str(r["모델명"]).split("\n") if x.strip())
