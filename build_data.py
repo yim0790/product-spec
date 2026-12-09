@@ -236,6 +236,7 @@ GROUPS = {
         ("발열판", ["발열판사이즈", "발열판 코팅", "발열판 무빙", "온도범위"]),
         ("본체·조작", ["무게", "제품사이즈  lock", "부속품", "기능성", "DISPLAY  형식",
                        "메인 스위치  아이콘 표시", "바디잠금기능", "자동전원차단", "슬립 모드"]),
+        ("인정시험", ["인정시험 판정", "인정시험 시험일자", "인정시험 담당자", "인정시험 요약"]),
     ],
 }
 
@@ -336,6 +337,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<meta name="build" content="__BUILD__">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#7BC518">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -470,6 +472,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .msg{padding:44px 16px;text-align:center;color:var(--mut);font-size:17px;line-height:1.8}
   #off{display:none;background:#fdf3dd;border:1px solid var(--diffline);color:#7a5c14;
        border-radius:8px;padding:10px 14px;font-size:15px;margin-bottom:12px}
+  #upd{display:none;background:#eef6e2;border:1px solid var(--a);color:var(--a2);
+       border-radius:8px;padding:10px 14px;font-size:15px;margin-bottom:12px;
+       align-items:center;gap:10px}
+  #upd.on{display:flex}
+  #upd button{background:var(--a);color:#fff;border:none;border-radius:7px;
+              padding:6px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
   @media (max-width:1300px){
     .grps{grid-template-columns:repeat(3,minmax(0,1fr))}
     .top{grid-template-columns:1fr}
@@ -502,6 +510,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <h1>__TITLE__</h1>
       <div class="sub">유닉스 제품 스펙 비교 &middot; 갱신 __BUILD__ &middot; 출처 Notion '유닉스 제품 스펙 현황'</div>
       <div id="off">오프라인 상태입니다. 마지막으로 열었던 내용이라 최신이 아닐 수 있습니다.</div>
+      <div id="upd">새 자료가 올라왔습니다. <button type="button" id="updBtn">새로고침</button></div>
       <div class="card">
         <div class="step"><span class="no">1</span><span class="t">대유형 선택</span></div>
         <div class="cats" id="cats"></div>
@@ -853,6 +862,25 @@ document.getElementById('presetSel').onchange = e => {
 };
 
 drawCats(); drawGroups(); drawChips(); drawPresets(); render();
+
+/* 앱으로 설치해 두면 화면이 오래 떠 있어 갱신분을 놓칠 수 있다.
+   앱으로 돌아올 때마다 서버의 빌드 시각을 확인해 새 자료가 있으면 알려준다. */
+const MY_BUILD = "__BUILD__";
+let checking = false;
+async function checkUpdate(){
+  if (checking || !navigator.onLine) return;
+  checking = true;
+  try {
+    const res = await fetch('./index.html?t=' + Date.now(), { cache: 'no-store' });
+    const m = (await res.text()).match(/<meta name="build" content="([^"]+)">/);
+    if (m && m[1] !== MY_BUILD) document.getElementById('upd').classList.add('on');
+  } catch (e) { /* 오프라인이면 조용히 넘어간다 */ }
+  checking = false;
+}
+document.getElementById('updBtn').onclick = () => location.reload();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener('focus', checkUpdate);
+setTimeout(checkUpdate, 3000);
 
 function offBadge(){ document.getElementById('off').style.display = navigator.onLine ? 'none' : 'block'; }
 window.addEventListener('online', offBadge);
